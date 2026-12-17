@@ -129,3 +129,9 @@ app/src/main/java/com/reawork/tftpatcher/
 - DIS / TFT 刷错通常还能通过 BLE 重刷；
 - MCU 刷坏无法用 BLE 恢复，需要拆机重烧；
 - 刷写期间保持车辆上电，不要锁车或断开蓝牙。
+
+## 许可证
+
+本仓库整体按 GNU GPL-3.0 发布，完整协议见根目录的 `LICENSE`。
+迁移自 NinebotDebug 的原始代码由 ReaWork 按 MIT 许可发布；原作者版权声明及
+MIT 许可文本保存在 `LICENSES/NinebotDebug-MIT.txt`，继续保留其 MIT 许可与归属声明。
