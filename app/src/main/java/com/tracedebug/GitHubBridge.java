@@ -42,24 +42,22 @@ final class GitHubBridge {
     }
 
     /**
-     * 创建车型识别 Issue，返回 Issue 的网页地址。
+     * 为车型表未收录的设备创建「车型识别」Issue，返回 Issue 的网页地址。
      *
      * @param serial BLE 广播名 / 车辆 SN
-     * @param model  车型名称；车型表里没有时为 null
      * @param code   SN 前四位代号
      */
-    static String reportModel(String serial, String model, String code, int rssi) throws IOException {
-        String modelName = model == null ? "未知车型" : model;
-        String title = "车型识别 · " + modelName + " (" + code + ") · " + serial;
+    static String reportUnknownModel(String serial, String code, int rssi) throws IOException {
+        String title = "车型识别 · 未知车型 (" + code + ") · " + serial;
         String body = "| 项目 | 值 |\n|---|---|\n"
-                + "| 车型 | " + modelName + (model == null ? "（车型表未收录，请补充 `" + code + "`）" : "") + " |\n"
+                + "| 车型 | 未知车型（车型表未收录，请补充 `" + code + "`） |\n"
                 + "| 代号 | `" + code + "` |\n"
                 + "| 蓝牙名 / SN | `" + serial + "` |\n"
                 + "| 信号强度 | " + rssi + " dBm |\n"
                 + "| App 版本 | " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ") |\n"
                 + "| Android | " + Build.VERSION.RELEASE + " / " + Build.MODEL + " |\n"
                 + "| 时间 | " + timeStamp() + " |\n"
-                + "\n> 由Trace debug在用户选择连接该设备后自动创建。";
+                + "\n> 由 Trace debug 在用户选择连接该设备后自动创建（车型表中无此前 4 位代号）。";
         JSONObject payload = new JSONObject();
         try {
             payload.put("title", title);

@@ -255,22 +255,24 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
         }, "catalog-sync").start();
     }
 
-    /** 用户选择连接疑似车型设备后，把车型上报为仓库 Issue；同一 SN 只上报一次。 */
+    /**
+     * 用户选择连接疑似车型设备后上报车型：只上报车型表里**没有**收录代号的设备，
+     * 前 4 位已能匹配到车型的不再上报；同一 SN 只上报一次。
+     */
     private void reportModelAsync(ScanHit hit) {
         if (!GitHubBridge.isConfigured() || hit.advertisedName == null) return;
         String serial = hit.advertisedName;
         String code = VehicleModelCatalog.codeOf(serial);
-        String model = VehicleModelCatalog.displayName(serial);
+        if (VehicleModelCatalog.displayName(serial) != null) return;
         Set<String> reported = prefs.getStringSet(PREF_REPORTED, new LinkedHashSet<>());
         if (reported.contains(serial)) return;
         new Thread(() -> {
             try {
-                String url = GitHubBridge.reportModel(serial, model, code, hit.rssi);
+                String url = GitHubBridge.reportUnknownModel(serial, code, hit.rssi);
                 Set<String> next = new LinkedHashSet<>(prefs.getStringSet(PREF_REPORTED, new LinkedHashSet<>()));
                 next.add(serial);
                 prefs.edit().putStringSet(PREF_REPORTED, next).apply();
-                runOnUiThread(() -> log("[REPORT] 已上报车型 " + (model == null ? "未知" : model)
-                        + " (" + code + ") → " + url));
+                runOnUiThread(() -> log("[REPORT] 已上报未知车型 (" + code + ") → " + url));
             } catch (Exception error) {
                 runOnUiThread(() -> log("[REPORT] 车型上报失败：" + safeMessage(error)));
             }
