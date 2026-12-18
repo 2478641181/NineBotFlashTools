@@ -159,7 +159,7 @@ public final class SplashActivity extends Activity {
             return;
         }
         transitionStarted = true;
-        startActivity(new Intent(this, VehicleHandshakeActivity.class));
+        startActivity(new Intent(this, MainActivity.class));
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
         finish();
     }

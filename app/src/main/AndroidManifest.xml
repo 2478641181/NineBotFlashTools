@@ -15,7 +15,7 @@
 
     <uses-feature
         android:name="android.hardware.bluetooth_le"
-        android:required="false" />
+        android:required="true" />
 
     <application
         android:allowBackup="false"
@@ -38,15 +38,7 @@
         </activity>
 
         <activity
-            android:name=".VehicleHandshakeActivity"
-            android:exported="false"
-            android:screenOrientation="portrait" />
-        <activity
-            android:name=".SettingsActivity"
-            android:exported="false"
-            android:screenOrientation="portrait" />
-        <activity
-            android:name=".ContributorsActivity"
+            android:name=".MainActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
     </application>

@@ -25,19 +25,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 final class VehicleBleClient {
-    interface DisOtaListener {
-        void onStage(String message);
-
-        void onProgress(int percent, int packetIndex, int packetCount);
-    }
-
-    interface TftOtaListener {
-        void onStage(String message);
-
-        void onProgress(int percent, int packetIndex, int packetCount);
-    }
-
-    interface McuOtaListener {
+    /** DIS / TFT / MCU 三种 IAP 刷写共用的进度回调。 */
+    interface OtaListener {
         void onStage(String message);
 
         void onProgress(int percent, int packetIndex, int packetCount);
@@ -55,9 +44,6 @@ final class VehicleBleClient {
     private static final int CMD_IAP_WRITE = 8;
     private static final int CMD_IAP_CRC = 9;
     private static final int CMD_IAP_RESET = 10;
-    private static final int CMD_WRITE_NR = 3;
-    private static final int DIS_HANDLE_RGB1_INDEX = 142;
-    private static final int DIS_HANDLE_RGB2_INDEX = 157;
     private static final int MCU_VERSION_INDEX = 0x28;
     private static final int MCU_PN_INDEX = 0x10;
     private static final int MCU_IAP_LENGTH = 128;
@@ -82,7 +68,6 @@ final class VehicleBleClient {
     private static final int TFT_CRC_TIMEOUT_MS = 5000;
     private static final long IAP_GATT_CALLBACK_WAIT_MS = 250;
     private static final long IAP_RESET_SETTLE_MS = 1500;
-    private static final long HANDLE_RGB_WRITE_INTERVAL_MS = 120;
 
     interface Listener {
         void onStatus(String message);
@@ -186,389 +171,15 @@ final class VehicleBleClient {
         return otaInProgress;
     }
 
-    CompletableFuture<Void> setHandleRgbColors(byte[] rgb1, byte[] rgb2) {
-        if (!authenticated) {
-            return failedVoid("车辆尚未完成 Encryption2 认证");
-        }
-        if (otaInProgress) {
-            return failedVoid("已有 OTA 或诊断操作正在执行");
-        }
-        if (rgb1 == null || rgb2 == null || rgb1.length != 4 || rgb2.length != 4) {
-            return failedVoid("灯条颜色必须为 4 字节 RGBA/RGBW 数据");
-        }
-        if (pending != null) {
-            return failedVoid("上一条 BLE 请求尚未完成");
-        }
-
-        otaInProgress = true;
-        byte[] first = rgb1.clone();
-        byte[] second = rgb2.clone();
-        CompletableFuture<Void> result = new CompletableFuture<>();
-        Thread thread = new Thread(() -> {
-            try {
-                sendEncryptedNoWait(
-                        buildBoardPlainFrame(
-                                DIS_BOARD_ID,
-                                CMD_WRITE_NR,
-                                DIS_HANDLE_RGB1_INDEX,
-                                first
-                        ),
-                        IAP_GATT_CALLBACK_WAIT_MS
-                );
-                Thread.sleep(HANDLE_RGB_WRITE_INTERVAL_MS);
-                sendEncryptedNoWait(
-                        buildBoardPlainFrame(
-                                DIS_BOARD_ID,
-                                CMD_WRITE_NR,
-                                DIS_HANDLE_RGB2_INDEX,
-                                second
-                        ),
-                        IAP_GATT_CALLBACK_WAIT_MS
-                );
-                result.complete(null);
-            } catch (Throwable error) {
-                result.completeExceptionally(error);
-            } finally {
-                otaInProgress = false;
-            }
-        }, "mzmix-dis-handle-rgb");
-        thread.setDaemon(true);
-        thread.start();
-        return result;
-    }
-
-    CompletableFuture<LightingProtocol.Settings> readLighting() {
-        return exchangeLighting(null);
-    }
-
-    CompletableFuture<LightingProtocol.Settings> setLighting(LightingProtocol.State setting) {
-        if (setting == null) {
-            CompletableFuture<LightingProtocol.Settings> result = new CompletableFuture<>();
-            result.completeExceptionally(new IllegalArgumentException("灯效设置不能为空"));
-            return result;
-        }
-        return exchangeLighting(setting);
-    }
-
-    CompletableFuture<LightingProtocol.Settings> resetLighting(int zone) {
-        return setLighting(LightingProtocol.defaultState(zone));
-    }
-
-    CompletableFuture<ThrottleLightingProtocol.Settings> readThrottleFlash() {
-        return exchangeThrottleFlash(null);
-    }
-
-    CompletableFuture<ThrottleLightingProtocol.Settings> setThrottleFlash(
-            ThrottleLightingProtocol.Settings setting) {
-        if (setting == null) {
-            CompletableFuture<ThrottleLightingProtocol.Settings> result = new CompletableFuture<>();
-            result.completeExceptionally(new IllegalArgumentException("油门爆闪设置不能为空"));
-            return result;
-        }
-        return exchangeThrottleFlash(setting);
-    }
-
-    CompletableFuture<ThrottleLightingProtocol.Inputs> readThrottleInputs() {
-        CompletableFuture<ThrottleLightingProtocol.Inputs> result = new CompletableFuture<>();
-        if (!authenticated || otaInProgress || pending != null) {
-            result.completeExceptionally(new IllegalStateException(!authenticated
-                    ? "车辆尚未完成 Encryption2 认证" : "已有固件或诊断操作正在执行"));
-            return result;
-        }
-        otaInProgress = true;
-        Pending request;
-        try {
-            request = newPending(ThrottleLightingProtocol::isInputsReply, 5000, false);
-        } catch (Throwable error) {
-            otaInProgress = false;
-            result.completeExceptionally(error);
-            return result;
-        }
-        Thread thread = new Thread(() -> {
-            try {
-                sendEncryptedRequest(ThrottleLightingProtocol.readInputsRequest(), request);
-                ThrottleLightingProtocol.Inputs inputs = ThrottleLightingProtocol.readInputs(request.future.get());
-                otaInProgress = false;
-                result.complete(inputs);
-            } catch (Throwable error) {
-                completeExceptionally(request, error);
-                otaInProgress = false;
-                result.completeExceptionally(error);
-            }
-        }, "dis-throttle-inputs");
-        thread.setDaemon(true);
-        thread.start();
-        return result;
-    }
-
-    CompletableFuture<PowerDiagnosticProtocol.Sample> readPowerDiagnostic() {
-        CompletableFuture<PowerDiagnosticProtocol.Sample> result = new CompletableFuture<>();
-        if (!authenticated || otaInProgress || pending != null) {
-            result.completeExceptionally(new IllegalStateException(!authenticated
-                    ? "车辆尚未完成 Encryption2 认证" : "已有固件或诊断操作正在执行"));
-            return result;
-        }
-        otaInProgress = true;
-        Pending request;
-        try {
-            request = newPending(PowerDiagnosticProtocol::isReply, 2000, false);
-        } catch (Throwable error) {
-            otaInProgress = false;
-            result.completeExceptionally(error);
-            return result;
-        }
-        Thread thread = new Thread(() -> {
-            try {
-                sendEncryptedRequest(PowerDiagnosticProtocol.readRequest(), request);
-                PowerDiagnosticProtocol.Sample sample = PowerDiagnosticProtocol.parseReply(request.future.get());
-                releaseRequestBusy(request);
-                result.complete(sample);
-            } catch (Throwable error) {
-                completeExceptionally(request, error);
-                releaseRequestBusy(request);
-                result.completeExceptionally(error);
-            }
-        }, "dis-power-diagnostic");
-        thread.setDaemon(true);
-        thread.start();
-        return result;
-    }
-
-    CompletableFuture<ThrottleLightingProtocol.Settings> resetThrottleFlash() {
-        return exchangeThrottleFlash(ThrottleLightingProtocol.defaults());
-    }
-
-    CompletableFuture<PowerPeakProtocol.Snapshot> readPowerPeak() {
-        return exchangePowerPeak(null, false);
-    }
-
-    CompletableFuture<PowerPeakProtocol.Snapshot> setPowerPeak(PowerPeakProtocol.Settings value) {
-        if (value == null) {
-            CompletableFuture<PowerPeakProtocol.Snapshot> failure = new CompletableFuture<>();
-            failure.completeExceptionally(new IllegalArgumentException("功率爆闪设置不能为空"));
-            return failure;
-        }
-        return exchangePowerPeak(value, false);
-    }
-
-    CompletableFuture<PowerPeakProtocol.Snapshot> clearPowerPeak() {
-        return exchangePowerPeak(null, true);
-    }
-
-    private CompletableFuture<PowerPeakProtocol.Snapshot> exchangePowerPeak(
-            PowerPeakProtocol.Settings settings, boolean clearPeak) {
-        CompletableFuture<PowerPeakProtocol.Snapshot> result = new CompletableFuture<>();
-        if (!authenticated || otaInProgress || pending != null) {
-            result.completeExceptionally(new IllegalStateException(!authenticated
-                    ? "车辆尚未完成 Encryption2 认证" : "已有固件或诊断操作正在执行"));
-            return result;
-        }
-        otaInProgress = true;
-        Pending request;
-        try {
-            request = newPending(PowerPeakProtocol::isReply, 2000, false);
-        } catch (Throwable error) {
-            otaInProgress = false;
-            result.completeExceptionally(error);
-            return result;
-        }
-        Thread thread = new Thread(() -> {
-            try {
-                sendEncryptedRequest(clearPeak ? PowerPeakProtocol.clearPeakRequest()
-                        : settings == null ? PowerPeakProtocol.readRequest() : PowerPeakProtocol.setRequest(settings), request);
-                PowerPeakProtocol.Snapshot reply = PowerPeakProtocol.parseReply(request.future.get());
-                if (settings != null && !settings.sameSetting(reply.settings)) {
-                    throw new IllegalStateException("功率爆闪设置回执与请求不一致");
-                }
-                if (clearPeak && (reply.flags != 0 || reply.raw != 0 || reply.peak != 0 || reply.tick != 0)) {
-                    throw new IllegalStateException("峰值清除回执未确认清空学习状态");
-                }
-                releaseRequestBusy(request);
-                result.complete(reply);
-            } catch (Throwable error) {
-                completeExceptionally(request, error);
-                releaseRequestBusy(request);
-                result.completeExceptionally(error);
-            }
-        }, "dis-power-peak");
-        thread.setDaemon(true);
-        thread.start();
-        return result;
-    }
-
-    private CompletableFuture<ThrottleLightingProtocol.Settings> exchangeThrottleFlash(
-            ThrottleLightingProtocol.Settings changed) {
-        CompletableFuture<ThrottleLightingProtocol.Settings> result = new CompletableFuture<>();
-        if (!authenticated || otaInProgress || pending != null) {
-            result.completeExceptionally(new IllegalStateException(!authenticated
-                    ? "车辆尚未完成 Encryption2 认证" : "已有固件或诊断操作正在执行"));
-            return result;
-        }
-        otaInProgress = true;
-        Pending readRequest;
-        try {
-            readRequest = newPending(ThrottleLightingProtocol::isSettingsReply, 5000, false);
-        } catch (Throwable error) {
-            otaInProgress = false;
-            result.completeExceptionally(error);
-            return result;
-        }
-        Thread thread = new Thread(() -> {
-            Pending request = readRequest;
-            try {
-                sendEncryptedRequest(ThrottleLightingProtocol.readSettingsRequest(), request);
-                ThrottleLightingProtocol.Settings settings =
-                        ThrottleLightingProtocol.readSettings(request.future.get());
-                if (changed != null) {
-                    request = newPending(ThrottleLightingProtocol::isSettingsReply, 5000, false);
-                    sendEncryptedRequest(ThrottleLightingProtocol.setRequest(changed), request);
-                    settings = ThrottleLightingProtocol.readSettings(request.future.get());
-                    if (!changed.sameSetting(settings)) {
-                        throw new IllegalStateException("油门爆闪回执与请求不一致");
-                    }
-                }
-                otaInProgress = false;
-                result.complete(settings);
-            } catch (Throwable error) {
-                completeExceptionally(request, error);
-                otaInProgress = false;
-                result.completeExceptionally(error);
-            }
-        }, "dis-throttle-flash");
-        thread.setDaemon(true);
-        thread.start();
-        return result;
-    }
-
-    private CompletableFuture<LightingProtocol.Settings> exchangeLighting(
-            LightingProtocol.State changed) {
-        CompletableFuture<LightingProtocol.Settings> result = new CompletableFuture<>();
-        if (!authenticated || otaInProgress || pending != null) {
-            result.completeExceptionally(new IllegalStateException(!authenticated
-                    ? "车辆尚未完成 Encryption2 认证" : "已有固件或诊断操作正在执行"));
-            return result;
-        }
-        otaInProgress = true;
-        Pending readRequest;
-        try {
-            readRequest = newPending(LightingProtocol::isReply, 5000, false);
-        } catch (Throwable error) {
-            otaInProgress = false;
-            result.completeExceptionally(error);
-            return result;
-        }
-        Thread thread = new Thread(() -> {
-            Pending request = readRequest;
-            try {
-                sendEncryptedRequest(LightingProtocol.readRequest(), request);
-                LightingProtocol.Settings settings = LightingProtocol.readSettings(request.future.get());
-                if (changed != null) {
-                    // The firmware writes both zones atomically; preserve the other zone's live setting.
-                    LightingProtocol.Settings expected = settings.with(changed);
-                    request = newPending(LightingProtocol::isReply, 5000, false);
-                    sendEncryptedRequest(LightingProtocol.setRequest(expected), request);
-                    settings = LightingProtocol.readSettings(request.future.get());
-                    if (!expected.sameSetting(settings)) {
-                        throw new IllegalStateException("固件回执的模式或颜色与请求不一致");
-                    }
-                }
-                otaInProgress = false;
-                result.complete(settings);
-            } catch (Throwable error) {
-                completeExceptionally(request, error);
-                otaInProgress = false;
-                result.completeExceptionally(error);
-            }
-        }, "dis-independent-lighting");
-        thread.setDaemon(true);
-        thread.start();
-        return result;
-    }
-
-    CompletableFuture<int[]> readPBreathColor() {
-        return exchangePBreath(PBreathProtocol.readRequest(), null)
-                .thenApply(PBreathProtocol::readColor);
-    }
-
-    CompletableFuture<int[]> setPBreathColor(int red, int green, int blue) {
-        byte[] request = PBreathProtocol.setRequest(red, green, blue);
-        return exchangePBreath(request, new int[]{red, green, blue})
-                .thenApply(PBreathProtocol::readColor);
-    }
-
-    CompletableFuture<int[]> resetPBreathColor() {
-        return exchangePBreath(PBreathProtocol.resetRequest(), new int[]{
-                PBreathProtocol.DEFAULT_RED,
-                PBreathProtocol.DEFAULT_GREEN,
-                PBreathProtocol.DEFAULT_BLUE
-        }).thenApply(PBreathProtocol::readColor);
-    }
-
-    private CompletableFuture<byte[]> exchangePBreath(byte[] plain, int[] expectedColor) {
-        if (!authenticated) {
-            return failedPair("车辆尚未完成 Encryption2 认证");
-        }
-        if (otaInProgress) {
-            return failedPair("已有固件或诊断操作正在执行");
-        }
-        if (pending != null) {
-            return failedPair("上一条 BLE 请求尚未完成");
-        }
-
-        otaInProgress = true;
-        CompletableFuture<byte[]> result = new CompletableFuture<>();
-        Pending request;
-        try {
-            request = newPending(
-                    frame -> frame.length >= 7
-                            && (frame[3] & 0xFF) == PBreathProtocol.BOARD_ID
-                            && (frame[4] & 0xFF) == PBreathProtocol.BT_ID
-                            && (frame[5] & 0xFF) == PBreathProtocol.ACK_COMMAND
-                            && (frame[6] & 0xFF) == PBreathProtocol.INDEX,
-                    5000,
-                    false
-            );
-        } catch (Throwable error) {
-            otaInProgress = false;
-            return failedPair("无法建立 P 档呼吸灯 BLE 请求：" + safeMessage(error));
-        }
-
-        Thread thread = new Thread(() -> {
-            try {
-                sendEncryptedRequest(plain, request);
-                byte[] response = request.future.get();
-                PBreathProtocol.readColor(response);
-                if (expectedColor != null
-                        && !PBreathProtocol.replyMatches(
-                        response,
-                        expectedColor[0],
-                        expectedColor[1],
-                        expectedColor[2]
-                )) {
-                    throw new IllegalStateException("固件回执颜色与请求不一致");
-                }
-                result.complete(response);
-            } catch (Throwable error) {
-                completeExceptionally(request, error);
-                result.completeExceptionally(error);
-            } finally {
-                otaInProgress = false;
-            }
-        }, "dis-p-breath-color");
-        thread.setDaemon(true);
-        thread.start();
-        return result;
-    }
-
     CompletableFuture<Void> startDisOta(
             byte[] firmware,
-            DisOtaListener otaListener
+            OtaListener otaListener
     ) {
         if (!authenticated) {
             return failedVoid("车辆尚未完成 Encryption2 认证");
         }
         if (otaInProgress) {
-            return failedVoid("已有 OTA 或诊断操作正在执行");
+            return failedVoid("已有固件刷写或 MCU 探测正在执行");
         }
         if (firmware == null || firmware.length == 0) {
             return failedVoid("DIS 固件为空");
@@ -593,7 +204,7 @@ final class VehicleBleClient {
 
     CompletableFuture<Void> startTftOta(
             byte[] firmware,
-            TftOtaListener otaListener
+            OtaListener otaListener
     ) {
         if (!authenticated) {
             return failedVoid("车辆尚未完成 Encryption2 认证");
@@ -636,13 +247,13 @@ final class VehicleBleClient {
             int boardId,
             byte[] firmware,
             int scheme,
-            McuOtaListener otaListener
+            OtaListener otaListener
     ) {
         if (!authenticated) {
             return failedVoid("车辆尚未完成 Encryption2 认证");
         }
         if (otaInProgress) {
-            return failedVoid("已有 OTA 或诊断操作正在执行");
+            return failedVoid("已有固件刷写或 MCU 探测正在执行");
         }
         if (firmware == null || firmware.length == 0) {
             return failedVoid("MCU 固件为空");
@@ -674,7 +285,7 @@ final class VehicleBleClient {
             return failedMcuProbe("车辆尚未完成 Encryption2 认证");
         }
         if (otaInProgress) {
-            return failedMcuProbe("已有 OTA 或诊断操作正在执行");
+            return failedMcuProbe("已有固件刷写或 MCU 探测正在执行");
         }
 
         otaInProgress = true;
@@ -740,7 +351,7 @@ final class VehicleBleClient {
         return null;
     }
 
-    private void runTftOta(byte[] firmware, TftOtaListener otaListener) throws Exception {
+    private void runTftOta(byte[] firmware, OtaListener otaListener) throws Exception {
         MessageDigest md5 = MessageDigest.getInstance("MD5");
         byte[] firmwareMd5 = md5.digest(firmware);
         int crc = calculateIapCrc(firmware);
@@ -883,7 +494,7 @@ final class VehicleBleClient {
         otaListener.onStage("TFT OTA 完成；若蓝牙断开，等待仪表重启");
     }
 
-    private void runDisOta(byte[] firmware, DisOtaListener otaListener) throws Exception {
+    private void runDisOta(byte[] firmware, OtaListener otaListener) throws Exception {
         int crc = calculateIapCrc(firmware);
         int packetCount = (firmware.length + DIS_IAP_LENGTH - 1) / DIS_IAP_LENGTH;
         otaListener.onStage(
@@ -980,7 +591,7 @@ final class VehicleBleClient {
             int boardId,
             byte[] firmware,
             int scheme,
-            McuOtaListener otaListener
+            OtaListener otaListener
     ) throws Exception {
         // 售后 App 按设备类型选传输方式：机械师2 / 老平台走 trans_mode=1
         // （128 字节定长平铺）；N370C / motor 类走 translate_mode=2
@@ -1020,7 +631,7 @@ final class VehicleBleClient {
             int boardId,
             byte[] firmware,
             int mode,
-            McuOtaListener otaListener
+            OtaListener otaListener
     ) throws Exception {
         otaListener.onStage(
                 "MCU OTA：地址 0x" + String.format(Locale.US, "%02X", boardId)
@@ -1064,7 +675,7 @@ final class VehicleBleClient {
     }
 
     /** trans_mode=1：128 字节定长平铺，末包补零。 */
-    private void writeMcuFlat(int boardId, byte[] firmware, McuOtaListener otaListener)
+    private void writeMcuFlat(int boardId, byte[] firmware, OtaListener otaListener)
             throws Exception {
         int packetCount = (firmware.length + MCU_IAP_LENGTH - 1) / MCU_IAP_LENGTH;
         int retryCount = 0;
@@ -1115,7 +726,7 @@ final class VehicleBleClient {
      * 每块结构：[块号 u16 LE][数据 <=4096][~sum16 u16 LE]，再切成 128 字节子包，
      * 子包序号每块从 0 重新计数；块内非末包不等应答，末包等 ACK。
      */
-    private void writeMcuBlocks(int boardId, byte[] firmware, McuOtaListener otaListener)
+    private void writeMcuBlocks(int boardId, byte[] firmware, OtaListener otaListener)
             throws Exception {
         int blockSize = MCU_BLOCK_SIZE;
         int blockCount = (firmware.length + blockSize - 1) / blockSize;
@@ -1176,7 +787,7 @@ final class VehicleBleClient {
     }
 
     /** CRC 阶段：先发售后 App 的 32 位补和，被拒再试原和。 */
-    private void sendMcuCrc(int boardId, byte[] firmware, McuOtaListener otaListener)
+    private void sendMcuCrc(int boardId, byte[] firmware, OtaListener otaListener)
             throws Exception {
         int sum = 0;
         for (byte value : firmware) {
@@ -1473,8 +1084,10 @@ final class VehicleBleClient {
     }
 
     CompletableFuture<byte[]> pair(Identity identity) {
+        CompletableFuture<byte[]> result = new CompletableFuture<>();
         if (identity == null) {
-            return failedPair("vehicle identity is unavailable");
+            result.completeExceptionally(new IllegalStateException("vehicle identity is unavailable"));
+            return result;
         }
         CompletableFuture<byte[]> chain = new CompletableFuture<>();
             scheduler.execute(() -> {
@@ -1824,18 +1437,8 @@ final class VehicleBleClient {
         request.future.completeExceptionally(throwable);
     }
 
-    private synchronized void releaseRequestBusy(Pending request) {
-        if (request.connection == gatt) otaInProgress = false;
-    }
-
     private CompletableFuture<Void> failedVoid(String message) {
         CompletableFuture<Void> future = new CompletableFuture<>();
-        future.completeExceptionally(new IllegalStateException(message));
-        return future;
-    }
-
-    private CompletableFuture<byte[]> failedPair(String message) {
-        CompletableFuture<byte[]> future = new CompletableFuture<>();
         future.completeExceptionally(new IllegalStateException(message));
         return future;
     }

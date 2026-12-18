@@ -6,10 +6,10 @@
 .github/workflows/android.yml
 .gitattributes
 .gitignore
+CHANGELOG.md
 LICENSE
 PUBLISHING.md
 README.md
-RELEASE_NOTES_*.md
 THIRD_PARTY_NOTICES.md
 build.gradle
 settings.gradle
@@ -62,7 +62,7 @@ git ls-files app/src/main/assets   # 应只有 README.md
 
 Android CI 在推送版本标签（`v*`）时，会构建 `assembleDebug` 并创建对应的 GitHub Release，附上 `app-debug.apk`。普通分支推送、PR 和手动运行只执行构建，不会创建 Release。
 
-更新 `app/build.gradle` 中的 `versionName` / `versionCode` 和对应的 `RELEASE_NOTES_*.md` 后，推送与版本号一致的标签：
+更新 `app/build.gradle` 中的 `versionName` / `versionCode` 和 `CHANGELOG.md` 后，推送与版本号一致的标签：
 
 ```bash
 git tag v<versionName>

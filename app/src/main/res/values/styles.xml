@@ -12,9 +12,4 @@
     <style name="SplashTheme" parent="@style/AppTheme">
         <item name="android:windowBackground">@color/icon_background</item>
     </style>
-
-    <style name="DropdownPopupAnimation">
-        <item name="android:windowEnterAnimation">@anim/dropdown_enter</item>
-        <item name="android:windowExitAnimation">@anim/dropdown_exit</item>
-    </style>
 </resources>
