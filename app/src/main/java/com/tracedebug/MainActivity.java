@@ -149,7 +149,6 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        setLightSystemBars();
         BluetoothManager manager = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
         adapter = manager == null ? null : manager.getAdapter();
         keyStore = new PairingKeyStore(this);
@@ -157,6 +156,7 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
         client = new VehicleBleClient(this, this);
         VehicleModelCatalog.loadBundled(this);
         setContentView(createContentView());
+        setLightSystemBars();
         applyCachedCatalog();
         syncCatalog();
         refreshControls();
