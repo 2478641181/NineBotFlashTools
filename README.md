@@ -2,13 +2,14 @@
 
 面向 Ninebot 车辆的 Android BLE 固件刷写工具：Encryption2 认证，DIS / TFT / MCU 三块板的 IAP 写入。
 
-应用**完全离线**，**不内置任何固件**：所有固件均由用户通过系统文件选择器自备。
+应用**不内置任何固件**：所有固件均由用户通过系统文件选择器自备。联网仅用于同步仓库车型表和上报车型识别 Issue，未配置 Token 时完全离线。
 
 > 本仓库只包含应用源码。固件镜像、APK、签名密钥、抓包与日志都不入库。
 
 ## 功能
 
-- 扫描 Ninebot BLE 广播，按 SN 前四位显示车型；未识别时可切换显示全部蓝牙设备。
+- 扫描 Ninebot BLE 广播，按 SN 前四位显示车型；车型表来自仓库 `app/src/main/assets/vehicle_models.json`，启动时自动同步最新版本。
+- 用户选择连接疑似车型设备后，自动在仓库创建「车型识别」Issue（含完整 SN、车型、代号、信号强度），同一 SN 只上报一次。
 - Encryption2 身份读取、临时配对认证；本机保存过的密钥可自动认证。
 - **DIS 仪表（0x01）**：本地 `.bin` 镜像，128 字节定长帧。
 - **TFT 仪表（0x23）**：本地 `.bin` 镜像，128 字节 + MD5 头，支持断点续传。
@@ -39,8 +40,23 @@ MCU 在售后配置里 `reset=true`，收到 RESET 后自行重启，刷完蓝�
 
 ## 车型表
 
-车型表位于 `app/src/main/java/com/reawork/tftpatcher/VehicleModelCatalog.java`，
-使用广播名（通常是 SN，例如 `0WDAB2422J3513`）的前四位匹配车型，例如 `0WDA` → `MzMIX 2024`。
+车型表位于 `app/src/main/assets/vehicle_models.json`，格式：
+
+```json
+{ "version": 1, "updated": "2026-12-18",
+  "models": [ { "code": "0WDA", "name": "MzMIX 2024" } ] }
+```
+
+使用广播名（通常是 SN，例如 `0WDAB2422J3513`）的前四位匹配车型；同一代号可对应多条记录，显示时合并。
+修改后推送到 `main`，已安装的 App 下次启动即自动更新。
+
+## GitHub Token
+
+车型表同步与 Issue 上报需要访问私有仓库，使用打包时注入的细粒度 Token（只对该仓库授予
+**Issues: Read and write** 与 **Contents: Read-only**）：
+
+- 本地构建：在根目录创建不提交的 `secrets.properties`，写入 `githubToken=github_pat_...`。
+- GitHub Actions：在仓库 Settings → Secrets 中添加 `ISSUE_TOKEN`。
 
 ## 构建
 
@@ -63,13 +79,14 @@ Debug APK 输出到 `app/build/outputs/apk/debug/app-debug.apk`。
 
 ```text
 app/src/main/java/com/reawork/tftpatcher/
-  MainActivity.java             扫描、认证、DIS / TFT / MCU 刷写界面
+  MainActivity.java             扫描、认证、DIS / TFT / MCU 刷写界面，车型同步与上报
+  GitHubBridge.java             GitHub API：拉取车型表、创建车型识别 Issue
   VehicleBleClient.java         GATT、协议帧、DIS/TFT/MCU IAP、MCU 探测
   McuIdentity.java              MCU 版本与 7-bit 料号解析
   NinebotEncryption2.java       Encryption2 会话加密
   PairingKeyStore.java          Android KeyStore 本地密钥保存
   SplashActivity.java           启动页
-  VehicleModelCatalog.java      车型表
+  VehicleModelCatalog.java      车型表加载与匹配
 ```
 
 ## 安全说明

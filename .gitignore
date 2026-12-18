@@ -11,6 +11,9 @@ keystore.properties
 *.keystore
 *.p12
 
+# GitHub token for issue reporting / catalog sync
+secrets.properties
+
 # Packaged outputs
 *.apk
 *.aab

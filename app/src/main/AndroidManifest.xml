@@ -12,6 +12,8 @@
     <uses-permission
         android:name="android.permission.ACCESS_FINE_LOCATION"
         android:maxSdkVersion="30" />
+    <!-- 仅用于同步仓库车型表与上报车型识别 Issue；未配置 Token 时不会发起任何请求。 -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <uses-feature
         android:name="android.hardware.bluetooth_le"

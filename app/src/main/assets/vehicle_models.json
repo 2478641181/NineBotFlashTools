@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "updated": "2026-12-18",
+  "models": [
+    { "code": "2PDE", "name": "MzMIX 2025" },
+    { "code": "2PDA", "name": "MzMAX 2025" },
+    { "code": "0WDA", "name": "MzMIX 2024" },
+    { "code": "2PDD", "name": "Mz110" },
+    { "code": "2VDA", "name": "MMAX110 Mk2" },
+    { "code": "2PDA", "name": "MMAX2 110P" },
+    { "code": "1RDA", "name": "MMAX2 110P" },
+    { "code": "1RDF", "name": "MMAX2 110P EVA" },
+    { "code": "N4DE", "name": "Dz110P" },
+    { "code": "N4DI", "name": "Dz110P Mk2" },
+    { "code": "1PDB", "name": "Kz110" },
+    { "code": "0KDK", "name": "F2z110 MAX" },
+    { "code": "0MDA", "name": "Cz90" },
+    { "code": "26DA", "name": "Fz1 60" },
+    { "code": "36DC", "name": "FZ330" },
+    { "code": "36DB", "name": "Fz3 110" },
+    { "code": "3QDB", "name": "Fz5 110" },
+    { "code": "4LDA", "name": "Mz3 30" },
+    { "code": "4LDB", "name": "Mz3 30闪骑" },
+    { "code": "2HDC", "name": "N3 70c" }
+  ]
+}

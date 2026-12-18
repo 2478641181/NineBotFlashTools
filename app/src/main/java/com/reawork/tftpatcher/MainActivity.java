@@ -45,10 +45,12 @@ import java.io.InputStream;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /** 九号刷写主界面：扫描连接 → 认证 → DIS / TFT / MCU 固件写入。 */
@@ -121,6 +123,7 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
     private TextView logView;
     private LinearLayout logBody;
     private TextView logToggle;
+    private TextView footerView;
 
     private boolean scanning;
     private boolean connected;
@@ -150,10 +153,13 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
         keyStore = new PairingKeyStore(this);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         client = new VehicleBleClient(this, this);
+        VehicleModelCatalog.loadBundled(this);
         View content = createContentView();
         content.setAlpha(0f);
         setContentView(content);
         content.animate().alpha(1f).setDuration(300).start();
+        applyCachedCatalog();
+        syncCatalog();
         refreshControls();
         if (savedInstanceState == null && !prefs.getBoolean(PREF_DISCLAIMER, false)) {
             content.postDelayed(this::showDisclaimer, 250);
@@ -192,11 +198,83 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
         root.addView(createProgressCard());
         root.addView(createLogCard());
 
-        TextView footer = text("九号刷写工具 " + BuildConfig.VERSION_NAME + " · 仅用于自有设备维护", 11, MUTED);
-        footer.setGravity(Gravity.CENTER);
-        footer.setPadding(0, dp(18), 0, 0);
-        root.addView(footer);
+        footerView = text("", 11, MUTED);
+        footerView.setGravity(Gravity.CENTER);
+        footerView.setPadding(0, dp(18), 0, 0);
+        root.addView(footerView);
+        renderFooter();
         return shell;
+    }
+
+    private void renderFooter() {
+        String catalog = "车型表 " + VehicleModelCatalog.source() + " · " + VehicleModelCatalog.size() + " 条";
+        if ("远程".equals(VehicleModelCatalog.source()) && !VehicleModelCatalog.updated().isEmpty()) {
+            catalog += " · " + VehicleModelCatalog.updated();
+        }
+        String report = GitHubBridge.isConfigured() ? "" : " · 未配置上报 Token";
+        footerView.setText(catalog + " · v" + BuildConfig.VERSION_NAME + report);
+    }
+
+    private static final String PREF_CATALOG_JSON = "catalog_json";
+    private static final String PREF_REPORTED = "reported_serials";
+
+    private void applyCachedCatalog() {
+        String cached = prefs.getString(PREF_CATALOG_JSON, null);
+        if (cached != null) {
+            VehicleModelCatalog.applyRemote(cached);
+            VehicleModelCatalog.markSource("缓存");
+        }
+        renderFooter();
+    }
+
+    /** 从仓库拉取最新车型表；失败时静默沿用缓存或内置表。 */
+    private void syncCatalog() {
+        if (!GitHubBridge.isConfigured()) {
+            renderFooter();
+            return;
+        }
+        new Thread(() -> {
+            try {
+                String json = GitHubBridge.fetchCatalogJson();
+                runOnUiThread(() -> {
+                    if (VehicleModelCatalog.applyRemote(json)) {
+                        prefs.edit().putString(PREF_CATALOG_JSON, json).apply();
+                        log("[CATALOG] 已从仓库更新车型表 v" + VehicleModelCatalog.version()
+                                + "（" + VehicleModelCatalog.size() + " 条）");
+                    } else {
+                        log("[CATALOG] 仓库车型表格式无效，沿用当前版本");
+                    }
+                    renderFooter();
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    log("[CATALOG] 拉取车型表失败：" + safeMessage(error));
+                    renderFooter();
+                });
+            }
+        }, "catalog-sync").start();
+    }
+
+    /** 用户选择连接疑似车型设备后，把车型上报为仓库 Issue；同一 SN 只上报一次。 */
+    private void reportModelAsync(ScanHit hit) {
+        if (!GitHubBridge.isConfigured() || hit.advertisedName == null) return;
+        String serial = hit.advertisedName;
+        String code = VehicleModelCatalog.codeOf(serial);
+        String model = VehicleModelCatalog.displayName(serial);
+        Set<String> reported = prefs.getStringSet(PREF_REPORTED, new LinkedHashSet<>());
+        if (reported.contains(serial)) return;
+        new Thread(() -> {
+            try {
+                String url = GitHubBridge.reportModel(serial, model, code, hit.rssi);
+                Set<String> next = new LinkedHashSet<>(prefs.getStringSet(PREF_REPORTED, new LinkedHashSet<>()));
+                next.add(serial);
+                prefs.edit().putStringSet(PREF_REPORTED, next).apply();
+                runOnUiThread(() -> log("[REPORT] 已上报车型 " + (model == null ? "未知" : model)
+                        + " (" + code + ") → " + url));
+            } catch (Exception error) {
+                runOnUiThread(() -> log("[REPORT] 车型上报失败：" + safeMessage(error)));
+            }
+        }, "model-report").start();
     }
 
     private View createHeader() {
@@ -855,6 +933,9 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
         deviceMetaView.setText((hit.advertisedName == null ? "" : hit.advertisedName + "  ·  ") + deviceBaseMeta);
         setStatus("正在连接 " + deviceNameView.getText() + "…");
         refreshControls();
+        if (hit.isVehicleCandidate()) {
+            reportModelAsync(hit);
+        }
         client.connect(hit.device, hit.advertisedName);
     }
 

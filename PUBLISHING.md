@@ -22,6 +22,7 @@ app/build.gradle
 app/proguard-rules.pro
 app/src/main/AndroidManifest.xml
 app/src/main/assets/README.md
+app/src/main/assets/vehicle_models.json
 app/src/main/java/**
 app/src/main/res/**
 ```
@@ -34,6 +35,7 @@ app/src/main/assets/*.bin
 *.aab
 local.properties
 keystore.properties
+secrets.properties
 *.jks
 *.keystore
 .gradle/
@@ -47,14 +49,14 @@ captures/
 
 自 2.9.1 起仓库不再内置任何固件镜像：
 
-- `app/src/main/assets/` 只保留 `README.md`；
+- `app/src/main/assets/` 只保留 `README.md` 与车型表 `vehicle_models.json`；
 - DIS / TFT / MCU 固件由用户在应用内通过系统文件选择器自备；
 - 发布内容不包含厂商镜像，也不再维护推荐固件的 SHA-256 清单。
 
 发布前检查：
 
 ```bash
-git ls-files app/src/main/assets   # 应只有 README.md
+git ls-files app/src/main/assets   # 应只有 README.md 与 vehicle_models.json
 ./gradlew assembleDebug            # Android CI 也会跑这一步
 ```
 
