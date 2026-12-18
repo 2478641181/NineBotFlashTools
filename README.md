@@ -2,13 +2,13 @@
 
 面向 Ninebot 车辆的 Android BLE 固件刷写工具：Encryption2 认证，DIS / TFT / MCU 三块板的 IAP 写入。
 
-应用**不内置任何固件**：所有固件均由用户通过系统文件选择器自备。联网仅用于同步仓库车型表和上报车型识别 Issue，未配置 Token 时完全离线。
+应用**不内置任何固件**：所有固件均由用户通过系统文件选择器自备。联网仅用于同步公开 Gist 中的车型表和上报车型识别 Issue；上报需要 Token，未配置时只是不上报。
 
 > 本仓库只包含应用源码。固件镜像、APK、签名密钥、抓包与日志都不入库。
 
 ## 功能
 
-- 扫描 Ninebot BLE 广播，按 SN 前四位显示车型；车型表来自仓库 `app/src/main/assets/vehicle_models.json`，启动时自动同步最新版本。
+- 扫描 Ninebot BLE 广播，按 SN 前四位显示车型；车型表来自公开 Gist，启动时自动同步最新版本，APK 内置一份作离线兜底。
 - 用户选择连接疑似车型设备后，若 SN 前 4 位在车型表中查不到，自动在仓库创建「车型识别 · 未知车型」Issue（含代号、完整 SN、信号强度）；已识别的车型不上报，同一 SN 只上报一次。
 - Encryption2 身份读取、临时配对认证；本机保存过的密钥可自动认证。
 - **DIS 仪表（0x01）**：本地 `.bin` 镜像，128 字节定长帧。
@@ -40,24 +40,23 @@ MCU 在售后配置里 `reset=true`，收到 RESET 后自行重启，刷完蓝�
 
 ## 车型表
 
-车型表位于 `app/src/main/assets/vehicle_models.json`，格式：
+车型表的线上版本在公开 Gist：<https://gist.github.com/2478641181/941f502f04ea057362930dd0162a2d7f>，raw 地址写在 `app/build.gradle` 的 `GITHUB_CATALOG_URL`。
+`app/src/main/assets/vehicle_models.json` 是随 APK 打包的离线兜底副本，格式相同：
 
-```json
+`json
 { "version": 1, "updated": "2026-12-18",
   "models": [ { "code": "0WDA", "name": "MzMIX 2024" } ] }
-```
+`
 
 使用广播名（通常是 SN，例如 `0WDAB2422J3513`）的前四位匹配车型；同一代号可对应多条记录，显示时合并。
-修改后推送到 `main`，已安装的 App 下次启动即自动更新。
+修改线上车型表：编辑 Gist 里的文件即可，已安装的 App 下次启动自动更新；同时更新仓库内的兜底副本。
 
 ## GitHub Token
 
-车型表同步与 Issue 上报需要访问私有仓库，使用打包时注入的细粒度 Token（只对该仓库授予
-**Issues: Read and write** 与 **Contents: Read-only**）：
+Token 只用于上报 Issue（访问私有仓库），需要细粒度 Token，只对该仓库授予 **Issues: Read and write**：
 
 - 本地构建：在根目录创建不提交的 `secrets.properties`，写入 `githubToken=github_pat_...`。
 - GitHub Actions：在仓库 Settings → Secrets 中添加 `ISSUE_TOKEN`。
-
 ## 构建
 
 环境：JDK 17、Android SDK 34、Gradle 8.7。

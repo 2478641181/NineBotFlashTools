@@ -17,15 +17,16 @@ import java.util.Locale;
 import java.util.TimeZone;
 
 /**
- * 与 GitHub 仓库通信：拉取最新车型表、把识别到的车型上报为 Issue。
+ * 与 GitHub 通信：从公开 Gist 拉取最新车型表（无需登录），把车型表未收录的设备上报为仓库 Issue。
  *
- * 仓库是私有的，所有请求都带打包时注入的细粒度 Token（只对该仓库授予
- * Issues 写 + Contents 读）。未配置 Token 时所有操作直接跳过。
+ * 上报使用打包时注入的细粒度 Token（只对本仓库授予 Issues 写权限）。未配置 Token 时只跳过上报，
+ * 车型表同步不受影响。
  */
 final class GitHubBridge {
     static final String OWNER = BuildConfig.GITHUB_OWNER;
     static final String REPO = BuildConfig.GITHUB_REPO;
-    static final String CATALOG_PATH = "app/src/main/assets/" + VehicleModelCatalog.ASSET_NAME;
+    /** 公开 Gist 的 raw 地址，任何人可读；在 build.gradle 中配置。 */
+    static final String CATALOG_URL = BuildConfig.GITHUB_CATALOG_URL;
     private static final String API = "https://api.github.com/repos/" + OWNER + "/" + REPO;
     private static final int TIMEOUT_MS = 12000;
 
@@ -36,9 +37,9 @@ final class GitHubBridge {
         return !BuildConfig.GITHUB_TOKEN.isEmpty();
     }
 
-    /** 读取仓库里的 vehicle_models.json 原文。 */
+    /** 读取公开 Gist 中的 vehicle_models.json 原文，不需要 Token。 */
     static String fetchCatalogJson() throws IOException {
-        return request("GET", API + "/contents/" + CATALOG_PATH, "application/vnd.github.raw+json", null);
+        return request("GET", CATALOG_URL, "application/json", null, false);
     }
 
     /**
@@ -65,7 +66,7 @@ final class GitHubBridge {
         } catch (Exception error) {
             throw new IOException("无法构造上报内容", error);
         }
-        String response = request("POST", API + "/issues", "application/json", payload.toString());
+        String response = request("POST", API + "/issues", "application/json", payload.toString(), true);
         try {
             return new JSONObject(response).optString("html_url", "");
         } catch (Exception error) {
@@ -73,15 +74,17 @@ final class GitHubBridge {
         }
     }
 
-    private static String request(String method, String address, String accept, String body) throws IOException {
+    private static String request(String method, String address, String accept, String body, boolean auth) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setConnectTimeout(TIMEOUT_MS);
         connection.setReadTimeout(TIMEOUT_MS);
         connection.setRequestMethod(method);
-        connection.setRequestProperty("User-Agent", "NineBotFlashTools/" + BuildConfig.VERSION_NAME);
+        connection.setRequestProperty("User-Agent", "TraceDebug/" + BuildConfig.VERSION_NAME);
         connection.setRequestProperty("Accept", accept);
-        connection.setRequestProperty("Authorization", "Bearer " + BuildConfig.GITHUB_TOKEN);
-        connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+        if (auth) {
+            connection.setRequestProperty("Authorization", "Bearer " + BuildConfig.GITHUB_TOKEN);
+            connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+        }
         try {
             if (body != null) {
                 connection.setDoOutput(true);

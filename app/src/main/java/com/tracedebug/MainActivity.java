@@ -227,12 +227,8 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
         renderFooter();
     }
 
-    /** 从仓库拉取最新车型表；失败时静默沿用缓存或内置表。 */
+    /** 从公开 Gist 拉取最新车型表（无需 Token）；失败时静默沿用缓存或内置表。 */
     private void syncCatalog() {
-        if (!GitHubBridge.isConfigured()) {
-            renderFooter();
-            return;
-        }
         new Thread(() -> {
             try {
                 String json = GitHubBridge.fetchCatalogJson();

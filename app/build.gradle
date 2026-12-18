@@ -32,6 +32,8 @@ android {
         versionName "3.2.0"
         buildConfigField "String", "GITHUB_OWNER", "\"2478641181\""
         buildConfigField "String", "GITHUB_REPO", "\"NineBotFlashTools\""
+        // 公开 Gist 的 raw 地址：车型表同步不需要 Token
+        buildConfigField "String", "GITHUB_CATALOG_URL", "\"https://gist.githubusercontent.com/2478641181/941f502f04ea057362930dd0162a2d7f/raw/vehicle_models.json\""
         buildConfigField "String", "GITHUB_TOKEN", "\"" + githubToken + "\""
     }
 

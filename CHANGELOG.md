@@ -18,12 +18,12 @@
 ### 车型表从仓库获取
 
 - 车型表改为 `app/src/main/assets/vehicle_models.json`（随 APK 打包作为离线兜底），不再硬编码在 Java 中。
-- App 启动时通过 GitHub Contents API 拉取仓库中该文件的最新版本并缓存到本机；页脚显示当前车型表来源、条数与更新日期。
+- App 启动时从公开 Gist 拉取车型表最新版本并缓存到本机（无需 Token）；页脚显示当前车型表来源、条数与更新日期。
 
 ### 配置
 
-- 新增 GitHub 细粒度 Token 注入：本地放在不提交的 `secrets.properties`（`githubToken=...`），CI 由仓库 secret `ISSUE_TOKEN` 提供。Token 只需对本仓库授予 Issues 读写 + Contents 只读。
-- 未配置 Token 时不上报、不拉取，车型表使用内置版本，页脚提示「未配置上报 Token」。
+- 新增 GitHub 细粒度 Token 注入：本地放在不提交的 `secrets.properties`（`githubToken=...`），CI 由仓库 secret `ISSUE_TOKEN` 提供。Token 只需对本仓库授予 Issues 读写，仅用于上报。
+- 未配置 Token 时只是不上报，车型表同步不受影响；页脚提示「未配置上报 Token」。
 - 重新加入 `INTERNET` 权限，仅用于上述两个请求。
 
 ---
