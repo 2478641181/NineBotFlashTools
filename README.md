@@ -84,7 +84,6 @@ app/src/main/java/com/tracedebug/
   McuIdentity.java              MCU 版本与 7-bit 料号解析
   NinebotEncryption2.java       Encryption2 会话加密
   PairingKeyStore.java          Android KeyStore 本地密钥保存
-  SplashActivity.java           启动页
   VehicleModelCatalog.java      车型表加载与匹配
 ```
 

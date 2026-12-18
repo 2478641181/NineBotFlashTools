@@ -32,6 +32,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -62,20 +63,20 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
     private static final String PREFS = "ninebot_flash";
     private static final String PREF_DISCLAIMER = "disclaimer_accepted";
 
-    private static final int BG = 0xFF0A0C10;
-    private static final int CARD = 0xFF11141B;
-    private static final int CARD_SOFT = 0xFF181C26;
-    private static final int BORDER = 0xFF262C3A;
-    private static final int TEXT = 0xFFEAEEF5;
-    private static final int TEXT_SOFT = 0xFFC4CBD8;
-    private static final int MUTED = 0xFF8A94A6;
+    private static final int BG = 0xFFF4F5F7;
+    private static final int CARD = 0xFFFFFFFF;
+    private static final int CARD_SOFT = 0xFFF1F2F5;
+    private static final int BORDER = 0xFFE3E6EC;
+    private static final int TEXT = 0xFF171A21;
+    private static final int TEXT_SOFT = 0xFF444B59;
+    private static final int MUTED = 0xFF8A90A0;
     private static final int ACCENT = 0xFFFF4D5E;
-    private static final int ACCENT_PRESSED = 0xFFFF6B7A;
+    private static final int ACCENT_PRESSED = 0xFFE63B4C;
     private static final int ACCENT_DEEP = 0xFFD8364A;
-    private static final int ACCENT_TINT = 0xFF2B1A1F;
-    private static final int ACCENT_BORDER = 0xFF703B46;
-    private static final int GREEN = 0xFF3DD68C;
-    private static final int GREEN_TINT = 0xFF152A21;
+    private static final int ACCENT_TINT = 0xFFFFEEF0;
+    private static final int ACCENT_BORDER = 0xFFFFC4CB;
+    private static final int GREEN = 0xFF1FA866;
+    private static final int GREEN_TINT = 0xFFE6F6EE;
 
     private enum Board {
         DIS("DIS", "仪表 DIS", "目标板 0x01 · 128 字节定长帧"),
@@ -148,21 +149,35 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        setLightSystemBars();
         BluetoothManager manager = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
         adapter = manager == null ? null : manager.getAdapter();
         keyStore = new PairingKeyStore(this);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         client = new VehicleBleClient(this, this);
         VehicleModelCatalog.loadBundled(this);
-        View content = createContentView();
-        content.setAlpha(0f);
-        setContentView(content);
-        content.animate().alpha(1f).setDuration(300).start();
+        setContentView(createContentView());
         applyCachedCatalog();
         syncCatalog();
         refreshControls();
         if (savedInstanceState == null && !prefs.getBoolean(PREF_DISCLAIMER, false)) {
-            content.postDelayed(this::showDisclaimer, 250);
+            footerView.postDelayed(this::showDisclaimer, 250);
+        }
+    }
+
+    /** 白色主题下状态栏 / 导航栏使用深色图标。 */
+    @SuppressWarnings("deprecation")
+    private void setLightSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(light, light);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
     }
 
@@ -519,7 +534,7 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
             boolean active = index == selected;
             segment.setTextColor(active ? TEXT : enabled ? TEXT_SOFT : MUTED);
             segment.setTypeface(Typeface.DEFAULT, active ? Typeface.BOLD : Typeface.NORMAL);
-            segment.setBackground(active ? rounded(0xFF2F3747, 0xFF3E4759, 8) : null);
+            segment.setBackground(active ? rounded(0xFFFFFFFF, 0xFFD5DAE3, 8) : null);
             segment.setAlpha(enabled ? 1f : 0.5f);
         }
     }
@@ -555,7 +570,7 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progressBar.setMax(100);
         progressBar.setProgressTintList(ColorStateList.valueOf(ACCENT));
-        progressBar.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF2A2F3C));
+        progressBar.setProgressBackgroundTintList(ColorStateList.valueOf(0xFFE3E6EC));
         LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(6));
         barParams.topMargin = dp(10);
@@ -604,7 +619,7 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
         logView.setTextIsSelectable(true);
         logView.setLineSpacing(dp(2), 1f);
         logView.setPadding(dp(12), dp(10), dp(12), dp(10));
-        logView.setBackground(rounded(0xFF07090D, BORDER, 12));
+        logView.setBackground(rounded(0xFFFAFAFB, BORDER, 12));
         logView.setMinHeight(dp(80));
         LinearLayout.LayoutParams logParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -656,24 +671,24 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
                 fillPressed = ACCENT_PRESSED;
                 stroke = ACCENT_PRESSED;
                 textColor = 0xFFFFFFFF;
-                disabledText = 0xFF7A5C62;
-                disabledFill = 0xFF2E1E23;
+                disabledText = 0xFFB98A90;
+                disabledFill = 0xFFF8DDE0;
                 break;
             case ACCENT_OUTLINE:
                 fill = ACCENT_TINT;
-                fillPressed = 0xFF3A252B;
+                fillPressed = 0xFFFFE2E6;
                 stroke = ACCENT_BORDER;
-                textColor = ACCENT_PRESSED;
-                disabledText = 0xFF6E5A5F;
-                disabledFill = 0xFF1A1519;
+                textColor = 0xFFD8364A;
+                disabledText = 0xFFD9A4AC;
+                disabledFill = 0xFFFAF1F2;
                 break;
             default:
                 fill = CARD_SOFT;
-                fillPressed = 0xFF202634;
+                fillPressed = 0xFFE6E8EE;
                 stroke = BORDER;
                 textColor = TEXT;
-                disabledText = 0xFF4E5666;
-                disabledFill = 0xFF0F1218;
+                disabledText = 0xFFA6ACB8;
+                disabledFill = 0xFFEEEFF2;
         }
         StateListDrawable background = new StateListDrawable();
         background.addState(new int[]{-android.R.attr.state_enabled}, rounded(disabledFill, BORDER, 12));
@@ -717,7 +732,7 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(22), dp(20), dp(22), dp(18));
-        card.setBackground(rounded(0xFF161A22, ACCENT_BORDER, 22));
+        card.setBackground(rounded(0xFFFFFFFF, BORDER, 22));
 
         card.addView(text("使用前须知", 11, ACCENT, true));
         TextView title = text("固件写入免责声明", 22, TEXT, true);
@@ -843,7 +858,7 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(18), dp(18), dp(18), dp(14));
-        card.setBackground(rounded(0xFF161A22, BORDER, 22));
+        card.setBackground(rounded(0xFFFFFFFF, BORDER, 22));
         card.addView(text("选择车辆", 20, TEXT, true));
         TextView hint = text(vehicles.isEmpty() ? "以下为附近全部蓝牙设备" : "按信号强度排序", 12, MUTED);
         hint.setPadding(0, dp(4), 0, dp(10));
@@ -944,7 +959,7 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
             setStatus("尚未读取到车辆身份");
             return;
         }
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new AlertDialog.Builder(this)
                 .setTitle("临时配对")
                 .setMessage("配对会更新车辆保存的蓝牙密钥，请在 60 秒内按下车辆按键确认。新密钥将由 Android Keystore 加密保存在本机。")
                 .setPositiveButton("开始配对", (dialog, which) -> executePairing())
@@ -1079,10 +1094,10 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
         if (slot.board == Board.MCU) {
             message.append("\nMCU 刷坏无法通过蓝牙恢复，必须拆机重烧。");
         }
-        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+        new AlertDialog.Builder(this)
                 .setTitle("确认写入 " + slot.board.tag + " 固件")
                 .setMessage(message)
-                .setPositiveButton("继续", (dialog, which) -> new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setPositiveButton("继续", (dialog, which) -> new AlertDialog.Builder(this)
                         .setTitle("二次确认")
                         .setMessage("即将向 " + slot.board.title + " 写入固件，再次确认继续。")
                         .setPositiveButton("确认写入", (second, whichSecond) -> startOta(slot))
@@ -1328,7 +1343,7 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
         if (authenticated) {
             connectionPill.setText("已认证");
             connectionPill.setTextColor(GREEN);
-            connectionPill.setBackground(rounded(GREEN_TINT, 0xFF2E6B4F, 99));
+            connectionPill.setBackground(rounded(GREEN_TINT, 0xFFB5E3CB, 99));
             statusDot.setTextColor(GREEN);
         } else if (connected) {
             connectionPill.setText("已连接");
