@@ -28,8 +28,8 @@ android {
         applicationId "com.tracedebug"
         minSdk 26
         targetSdk 34
-        versionCode 81
-        versionName "3.3.1"
+        versionCode 82
+        versionName "3.3.2"
         buildConfigField "String", "GITHUB_OWNER", "\"2478641181\""
         buildConfigField "String", "GITHUB_REPO", "\"NineBotFlashTools\""
         // 公开 Gist 的 raw 地址：车型表同步不需要 Token

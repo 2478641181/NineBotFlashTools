@@ -1,5 +1,14 @@
 # 更新记录
 
+## 3.3.2（内部版本 82）
+
+- CI 改为固定签名：使用仓库 secret 中的 keystore 构建 release APK，此后所有版本签名一致，可直接覆盖安装、保留本地数据。
+- 未配置 keystore secret 时仍回退 debug 签名，并在构建日志中给出警告。
+- APK 命名改为 	race-debug-<tag>.apk。
+
+> 从本版起签名由临时 debug 密钥换成固定 release 密钥，需要卸载旧版后安装一次；此后可正常覆盖升级。
+
+---
 ## 3.3.1（内部版本 81）
 
 - 修复启动闪退：状态栏 / 导航栏深色图标设置移到 setContentView 之后调用（此前在 DecorView 创建前调用 getInsetsController() 会触发空指针）。

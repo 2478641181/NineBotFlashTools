@@ -31,10 +31,59 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK
+      # 固定签名：只有配置了 KEYSTORE_BASE64 时才启用。
+      # 未配置时会退回 debug 签名，而 debug 密钥每个 runner 都是随机生成的，
+      # 导致不同版本签名不一致、无法覆盖安装。
+      - name: Prepare signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::未配置 KEYSTORE_BASE64，本次使用临时 debug 签名，无法覆盖安装已有版本。"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > app/trace-release.jks
+          {
+            echo "storeFile=app/trace-release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build APK
         env:
           ISSUE_TOKEN: ${{ secrets.ISSUE_TOKEN }}
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            ./gradlew assembleRelease --no-daemon
+          else
+            ./gradlew assembleDebug --no-daemon
+          fi
+
+      - name: Collect APK
+        id: apk
+        run: |
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            SRC=app/build/outputs/apk/release/app-release.apk
+            NAME="trace-debug-${{ github.ref_name }}.apk"
+          else
+            SRC=app/build/outputs/apk/debug/app-debug.apk
+            NAME="trace-debug-${{ github.ref_name }}-debug-signed.apk"
+          fi
+          cp "$SRC" "$NAME"
+          echo "path=$NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Verify signature
+        if: steps.signing.outputs.signed == 'true'
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          "$APKSIGNER" verify --print-certs "${{ steps.apk.outputs.path }}" | head -6
 
       - name: Publish APK to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -42,6 +91,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" \
-            app/build/outputs/apk/debug/app-debug.apk \
+            "${{ steps.apk.outputs.path }}" \
             --title "Trace debug $GITHUB_REF_NAME" \
             --generate-notes
