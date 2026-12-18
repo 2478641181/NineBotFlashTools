@@ -1,4 +1,4 @@
-package com.reawork.tftpatcher;
+package com.tracedebug;
 
 import android.os.Build;
 
@@ -59,7 +59,7 @@ final class GitHubBridge {
                 + "| App 版本 | " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ") |\n"
                 + "| Android | " + Build.VERSION.RELEASE + " / " + Build.MODEL + " |\n"
                 + "| 时间 | " + timeStamp() + " |\n"
-                + "\n> 由九号刷写工具在用户选择连接该设备后自动创建。";
+                + "\n> 由Trace debug在用户选择连接该设备后自动创建。";
         JSONObject payload = new JSONObject();
         try {
             payload.put("title", title);

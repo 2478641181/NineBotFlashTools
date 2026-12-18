@@ -1,4 +1,4 @@
-package com.reawork.tftpatcher;
+package com.tracedebug;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -51,7 +51,7 @@ public final class SplashActivity extends Activity {
         root.setBackground(background);
 
         ImageView icon = new ImageView(this);
-        icon.setImageResource(R.drawable.app_icon_eye);
+        icon.setImageResource(R.drawable.ic_app);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         icon.setAlpha(0f);
         icon.setScaleX(0.92f);
@@ -65,7 +65,7 @@ public final class SplashActivity extends Activity {
         root.addView(icon, iconParams);
 
         TextView brand = new TextView(this);
-        brand.setText("恶世科技");
+        brand.setText("Trace debug");
         brand.setTextColor(Color.rgb(225, 230, 237));
         brand.setTextSize(18);
         brand.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));

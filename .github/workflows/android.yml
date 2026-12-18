@@ -43,5 +43,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             app/build/outputs/apk/debug/app-debug.apk \
-            --title "九号刷写工具 $GITHUB_REF_NAME" \
+            --title "Trace debug $GITHUB_REF_NAME" \
             --generate-notes

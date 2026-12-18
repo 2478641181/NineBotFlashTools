@@ -21,15 +21,15 @@ if (secretsPropertiesFile.exists()) {
 }
 
 android {
-    namespace "com.reawork.tftpatcher"
+    namespace "com.tracedebug"
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.reawork.tftpatcher"
+        applicationId "com.tracedebug"
         minSdk 26
         targetSdk 34
-        versionCode 78
-        versionName "3.1.0"
+        versionCode 79
+        versionName "3.2.0"
         buildConfigField "String", "GITHUB_OWNER", "\"2478641181\""
         buildConfigField "String", "GITHUB_REPO", "\"NineBotFlashTools\""
         buildConfigField "String", "GITHUB_TOKEN", "\"" + githubToken + "\""

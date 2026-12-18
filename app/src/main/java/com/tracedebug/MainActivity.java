@@ -1,4 +1,4 @@
-package com.reawork.tftpatcher;
+package com.tracedebug;
 
 import android.Manifest;
 import android.app.Activity;
@@ -53,7 +53,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
-/** 九号刷写主界面：扫描连接 → 认证 → DIS / TFT / MCU 固件写入。 */
+/** Trace debug 主界面：扫描连接 → 认证 → DIS / TFT / MCU 固件写入。 */
 public final class MainActivity extends Activity implements VehicleBleClient.Listener {
     private static final int REQUEST_PERMISSIONS = 2001;
     private static final int REQUEST_PICK_FIRMWARE = 2002;
@@ -286,7 +286,7 @@ public final class MainActivity extends Activity implements VehicleBleClient.Lis
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         header.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView title = text("九号刷写", 26, TEXT);
+        TextView title = text("Trace debug", 26, TEXT);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         titles.addView(title);
         TextView subtitle = text("DIS · TFT · MCU 固件写入工具", 12, MUTED);

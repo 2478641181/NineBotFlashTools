@@ -1,4 +1,4 @@
-# 九号刷写工具
+# Trace debug
 
 面向 Ninebot 车辆的 Android BLE 固件刷写工具：Encryption2 认证，DIS / TFT / MCU 三块板的 IAP 写入。
 
@@ -78,7 +78,7 @@ Debug APK 输出到 `app/build/outputs/apk/debug/app-debug.apk`。
 ## 源码结构
 
 ```text
-app/src/main/java/com/reawork/tftpatcher/
+app/src/main/java/com/tracedebug/
   MainActivity.java             扫描、认证、DIS / TFT / MCU 刷写界面，车型同步与上报
   GitHubBridge.java             GitHub API：拉取车型表、创建车型识别 Issue
   VehicleBleClient.java         GATT、协议帧、DIS/TFT/MCU IAP、MCU 探测

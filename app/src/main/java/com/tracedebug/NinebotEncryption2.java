@@ -1,4 +1,4 @@
-package com.reawork.tftpatcher;
+package com.tracedebug;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

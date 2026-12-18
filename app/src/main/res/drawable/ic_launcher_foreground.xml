@@ -3,5 +3,5 @@
     android:inset="14dp">
     <bitmap
         android:gravity="fill"
-        android:src="@drawable/app_icon_eye" />
+        android:src="@drawable/ic_app" />
 </inset>
